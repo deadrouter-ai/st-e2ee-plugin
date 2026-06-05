@@ -1,6 +1,6 @@
 {
   "name": "DeadRouter E2EE",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "DeadRouter",
   "description": "End-to-End Encryption proxy bypass. Implements a native Fetch Interceptor with HKDF Ratcheting, Zero Data Retention (ZDR), Zero Data Sharing (ZDS), and Trusted Execution Environment (TEE) capabilities for zero-trust AI proxying.",
   "js": [

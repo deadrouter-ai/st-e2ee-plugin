@@ -165,6 +165,9 @@ window.fetch = async function (resource, options) {
                 reqBody.e2ee = true;
                 reqBody.e2ee_client_pub_b64 = clientPubB64;
                 reqBody.e2ee_encrypted_server_key = ticket.encrypted_private_key;
+                reqBody.zdr = e2eeZdr;
+                reqBody.zds = e2eeZds;
+                reqBody.tee = e2eeTee;
 
                 // Inject explicit body parameters
                 let addedBody = "";
@@ -230,12 +233,12 @@ window.fetch = async function (resource, options) {
                                             continue;
                                         }
 
-                                        if (msgDelta?.reasoning_content) {
-                                            msgDelta.reasoning_content = await decryptStreamChunk(msgDelta.reasoning_content, currentKeyBits, clientPubBytes, model);
-                                            await ratchetStreamKey();
-                                        }
                                         if (msgDelta?.content) {
                                             msgDelta.content = await decryptStreamChunk(msgDelta.content, currentKeyBits, clientPubBytes, model);
+                                            await ratchetStreamKey();
+                                        }
+                                        if (msgDelta?.reasoning_content) {
+                                            msgDelta.reasoning_content = await decryptStreamChunk(msgDelta.reasoning_content, currentKeyBits, clientPubBytes, model);
                                             await ratchetStreamKey();
                                         }
                                         if (msgObj?.reasoning_content) {
