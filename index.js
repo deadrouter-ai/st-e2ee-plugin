@@ -100,11 +100,11 @@ function isOurs(reqBody = null) {
     }
 
     if (source !== 'custom') return false;
-    
+
     return customUrl.includes('127.0.0.1:5001') ||
-           customUrl.includes('127.0.0.1:5443') ||
-           customUrl.includes('deadrouter.com') ||
-           customUrl.includes('.onion');
+        customUrl.includes('127.0.0.1:5443') ||
+        customUrl.includes('deadrouter.com') ||
+        customUrl.includes('.onion');
 }
 
 // --- Fetch Interceptor ---
@@ -122,7 +122,7 @@ window.fetch = async function (resource, options) {
 
             console.log("[DeadRouter] Intercepting generate call to encrypt via browser...");
             const model = reqBody.model || "gpt-oss-120b";
-            
+
             if (e2eeEnabled) {
                 // We will add dynamic headers and body after retrieving the ticket
                 let baseHeaders = "X-E2EE-Enabled: true\nX-KX-Algo: X25519";
@@ -138,18 +138,18 @@ window.fetch = async function (resource, options) {
                     custom_include_headers: reqBody.custom_include_headers,
                     custom_include_body: reqBody.custom_include_body
                 };
-                
+
                 console.log("[DeadRouter-E2EE] Requesting ephemeral ticket via ST NodeJS proxy...");
                 const statusResp = await originalFetch('/api/backends/chat-completions/status', {
                     method: 'POST',
                     headers: options.headers, // Steal CSRF token and content-type
                     body: JSON.stringify(statusReq)
                 });
-                
+
                 if (!statusResp.ok) throw new Error("Status check failed, could not retrieve ephemeral ticket.");
                 const statusData = await statusResp.json();
                 const ticket = statusData.e2ee_ticket;
-                
+
                 if (!ticket) throw new Error("No e2ee_ticket received from DeadRouter models response!");
 
                 const clientPair = await generateClientKeypair();
@@ -192,7 +192,7 @@ window.fetch = async function (resource, options) {
                         msgCounter++;
                     }
                 }
-                
+
                 options.body = JSON.stringify(reqBody);
 
                 // Pass the ENCRYPTED payload to ST NodeJS backend!
@@ -224,6 +224,11 @@ window.fetch = async function (resource, options) {
                                         const parsed = JSON.parse(line.substring(6));
                                         const msgDelta = parsed.choices?.[0]?.delta;
                                         const msgObj = parsed.choices?.[0]?.message;
+
+                                        // Ignore chunks that are pure padding with no text/finish reasons
+                                        if (parsed.pad && !msgDelta?.content && !msgDelta?.reasoning_content && !msgObj?.content && !msgObj?.reasoning_content && !parsed.choices?.[0]?.finish_reason) {
+                                            continue;
+                                        }
 
                                         if (msgDelta?.reasoning_content) {
                                             msgDelta.reasoning_content = await decryptStreamChunk(msgDelta.reasoning_content, currentKeyBits, clientPubBytes, model);
@@ -321,7 +326,7 @@ function injectUI() {
             </h4>
             <label class="checkbox_label" for="deadrouter_e2ee_enable" style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
                 <input type="checkbox" id="deadrouter_e2ee_enable" />
-                <span>Enable Absolute-Hell E2EE</span>
+                <span>Enable E2EE</span>
             </label>
             <label class="checkbox_label" for="deadrouter_zdr_enable" style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
                 <input type="checkbox" id="deadrouter_zdr_enable" />
