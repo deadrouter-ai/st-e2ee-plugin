@@ -79,6 +79,16 @@ async function decryptStreamChunk(encryptedB64, keyBits, clientPubBytes, model) 
     return dec.decode(plaintext);
 }
 
+async function decryptFields(obj, getKeyBits, clientPubBytes, model, ratchetStreamKey) {
+    if (!obj) return;
+    for (const field of ['reasoning_content', 'content']) {
+        if (obj[field] && typeof obj[field] === 'string') {
+            obj[field] = await decryptStreamChunk(obj[field], getKeyBits(), clientPubBytes, model);
+            await ratchetStreamKey();
+        }
+    }
+}
+
 // --- Local Settings & State ---
 let e2eeEnabled = localStorage.getItem('deadrouter_e2ee_enable') !== "false";
 let e2eeZdr = localStorage.getItem('deadrouter_zdr_enable') !== "false";
@@ -233,22 +243,8 @@ window.fetch = async function (resource, options) {
                                             continue;
                                         }
 
-                                        if (msgDelta?.content) {
-                                            msgDelta.content = await decryptStreamChunk(msgDelta.content, currentKeyBits, clientPubBytes, model);
-                                            await ratchetStreamKey();
-                                        }
-                                        if (msgDelta?.reasoning_content) {
-                                            msgDelta.reasoning_content = await decryptStreamChunk(msgDelta.reasoning_content, currentKeyBits, clientPubBytes, model);
-                                            await ratchetStreamKey();
-                                        }
-                                        if (msgObj?.reasoning_content) {
-                                            msgObj.reasoning_content = await decryptStreamChunk(msgObj.reasoning_content, currentKeyBits, clientPubBytes, model);
-                                            await ratchetStreamKey();
-                                        }
-                                        if (msgObj?.content) {
-                                            msgObj.content = await decryptStreamChunk(msgObj.content, currentKeyBits, clientPubBytes, model);
-                                            await ratchetStreamKey();
-                                        }
+                                        await decryptFields(msgDelta, () => currentKeyBits, clientPubBytes, model, ratchetStreamKey);
+                                        await decryptFields(msgObj, () => currentKeyBits, clientPubBytes, model, ratchetStreamKey);
                                         outputStr += "data: " + JSON.stringify(parsed) + "\n";
                                     } catch (e) {
                                         console.error("[DeadRouter-E2EE] Decryption error on chunk:", e);
@@ -283,14 +279,7 @@ window.fetch = async function (resource, options) {
 
                     if (jsonResp.choices?.[0]?.message) {
                         const msgObj = jsonResp.choices[0].message;
-                        if (msgObj.reasoning_content) {
-                            msgObj.reasoning_content = await decryptStreamChunk(msgObj.reasoning_content, currentKeyBits, clientPubBytes, model);
-                            await ratchetStreamKey();
-                        }
-                        if (msgObj.content) {
-                            msgObj.content = await decryptStreamChunk(msgObj.content, currentKeyBits, clientPubBytes, model);
-                            await ratchetStreamKey();
-                        }
+                        await decryptFields(msgObj, () => currentKeyBits, clientPubBytes, model, ratchetStreamKey);
                     }
 
                     return new Response(JSON.stringify(jsonResp), {
@@ -324,7 +313,7 @@ function injectUI() {
         container.style.display = "none";
 
         container.innerHTML = `
-            <h4 style="color: #ff9d00; margin-top: 0; display: flex; align-items: center; gap: 6px;">
+            <h4 style="color: #ff9d00; margin-top: 0; display: flex; align-items: center; gap: 6px; padding-left: 5px;">
                 <i class="fa-solid fa-lock"></i> DeadRouter E2EE Config
             </h4>
             <label class="checkbox_label" for="deadrouter_e2ee_enable" style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
